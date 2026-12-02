@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S-Hub</title>
-<link rel="icon" type="image/png" href="S-Hub_Icon">
+<link rel="icon" type="image/png" href="S-Hub_Icon.png">
 <style>
 :root{--bg:#f4f5f9;--card:#fff;--text:#14161f;--muted:#6b7080;--accent:#6c4cf5;--border:#dfe2ec;--ph:#e8e9f3;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -21,6 +21,8 @@ h1 span{color:var(--accent)}
 .right{justify-self:end;display:flex;gap:8px}
 button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);padding:8px 14px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs[hidden]{display:none}
+.tabs{display:flex;justify-content:center;gap:8px;padding:0 20px 8px}.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px;padding:12px 20px 40px;max-width:1200px;margin:0 auto}
 .card{position:relative}
 .card a{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;transition:transform .15s,border-color .15s}
@@ -48,6 +50,7 @@ label{font-size:.8rem;color:var(--muted)}
   <h1>S<span>-</span>Hub</h1>
   <div class="right"><button id="authBtn">Sign in as admin</button></div>
 </header>
+<nav class="tabs" id="tabs" hidden><button class="tab active" data-t="web">Websites</button><button class="tab" data-t="admin">Admin Websites</button></nav>
 <main class="grid" id="grid"></main>
 <button class="primary fab" id="addBtn" title="Add a game" hidden>+</button>
 
@@ -62,8 +65,7 @@ label{font-size:.8rem;color:var(--muted)}
   <h2>Add a game</h2>
   <div><label>Game title</label><input id="gTitle" placeholder="Game title"></div>
   <div><label>Game link</label><input id="gUrl" placeholder="https://example.com/game"></div>
-  <div><label>Icon image</label><input id="gIcon" type="file" accept="image/*"></div>
-  <div class="err" id="addErr"></div>
+    <div class="err" id="addErr"></div>
   <div class="row"><button id="addCancel">Cancel</button><button class="primary" id="addGo">Add</button></div>
 </div></div>
 
@@ -72,12 +74,21 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"6GPedhH2Iua4c+gs/htPBw==","i":"YBpbZQ/ZzmFjflI4","d":"2imRSOwcq4dVDAtYtfIV4Z+ssM9Jx/dFZY31qDXnfZh2t4JNi2NNXxNQc+ap8yURErddK6JuOb16h22XHK9v1g=="},{"s":"Zk6E6lOPW0dyTyx1reQZ3g==","i":"3vMrWerwoQfWGQnq","d":"9oYUs9J3XOrb5v+6UvzZIyzmlxDc7gmGBu63JMUcjNHoql1r6ikCy5xbArVw/s5lvGitlaBAmagW4+qdKMeCDw=="}];
+const VAULT=[{"s":"YA/uZXrpzwWxAbZPJICudQ==","i":"q71AiZIhbYQ7UAHt","d":"TQPgRu+0UO01phIASeOFjETWX3TK/jIVTqkloyzvgK4So9C4o8toPvzROVeaipJyjOMyUwujGG7wOEIgT0nScXqLVIJqF+XwVQdhx6kAa4DKRSw/iHwGkSm0UcYCQumf8UOYOiGRIzCGEXQqPmKoTdQZJfEnYEqRvQ=="},{"s":"vTJ0EBt1UmvPOd7Cj2inoQ==","i":"GTerfTgnwugYtk/K","d":"3r7ajXHuMxYMXt9uJUGSUipG7QNrHiisFugiGHevLuG2awLRKLHC7hbRW2O9WsVaQiKwHl9UpMqRdm7ci7gUkd8wg/U/xiq8iFwdPKikauWkEQ1QZEV1MVkf3ZpIE2kzlcN1ff2D0333zlvqMq+8yOVHlukokqdxGg=="}];
 const $=id=>document.getElementById(id);
-let admin=false,games=null,loadErr="";
+let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
+const isAdminTab=()=>admin&&tab==="admin";
 onSnapshot(query(collection(db,"games"),orderBy("createdAt")),snap=>{
   games=snap.docs.map(d=>({id:d.id,...d.data()}));loadErr="";render();
 },err=>{console.error(err);loadErr="Could not load games. Check the Firestore rules.";render()});
+onSnapshot(query(collection(db,"adminGames"),orderBy("createdAt")),snap=>{adminRaw=snap.docs.map(d=>({id:d.id,...d.data()}));decryptAdmin()},()=>{});
+async function decryptAdmin(){
+  if(!dkey){adminGames=[];render();return}
+  const out=[];
+  for(const r of adminRaw){try{const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(r.i)},dkey,b64(r.d));out.push({id:r.id,...JSON.parse(new TextDecoder().decode(pt))})}catch(e){}}
+  adminGames=out;render();
+}
+const toB64=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function tryCode(code){
   const enc=new TextEncoder();
@@ -92,26 +103,33 @@ async function tryCode(code){
   return null;
 }
 function render(){
-  const g=$("grid");g.innerHTML="";
-  if(!games||!games.length){const d=document.createElement("div");d.className="empty";
-    d.textContent=loadErr||(games===null?"Loading...":(admin?"No games yet. Press + to add one.":"No games yet."));g.appendChild(d);return}
-  games.forEach(x=>{
+  const g=$("grid");g.innerHTML="";const list=isAdminTab()?adminGames:games;
+  if(!list||!list.length){const d=document.createElement("div");d.className="empty";
+    d.textContent=loadErr||(list===null?"Loading...":(admin?"No games yet. Press + to add one.":"No games yet."));g.appendChild(d);return}
+  list.forEach(x=>{
     const c=document.createElement("div");c.className="card";
     const a=document.createElement("a");a.href=/^https?:\/\//i.test(x.url)?x.url:"#";a.target="_blank";a.rel="noopener noreferrer";
     const t=document.createElement("p");t.className="title";t.textContent=x.title;
     const ic=document.createElement("div");ic.className="icon";
-    if(x.icon&&x.icon.startsWith("data:image/")){const im=document.createElement("img");im.src=x.icon;im.alt="";ic.appendChild(im)}else ic.textContent=(x.title||"?").charAt(0).toUpperCase();
+    const letter=(x.title||"?").charAt(0).toUpperCase();
+    const im=document.createElement("img");im.alt="";
+    im.src="https://www.google.com/s2/favicons?sz=128&domain_url="+encodeURIComponent(x.url);
+    im.onerror=()=>{im.remove();ic.textContent=letter};
+    ic.appendChild(im);
     a.append(t,ic);c.appendChild(a);
-    if(admin){const d=document.createElement("button");d.className="del";d.textContent="\u00d7";d.title="Remove";d.onclick=async()=>{if(confirm("Remove "+x.title+"?")){try{await deleteDoc(doc(db,"games",x.id))}catch(e){alert("Could not remove.")}}};c.appendChild(d)}
+    if(admin){const d=document.createElement("button");d.className="del";d.textContent="\u00d7";d.title="Remove";d.onclick=async()=>{if(confirm("Remove "+x.title+"?")){try{await deleteDoc(doc(db,isAdminTab()?"adminGames":"games",x.id))}catch(e){alert("Could not remove.")}}};c.appendChild(d)}
     g.appendChild(c);
   });
 }
-function setAdmin(codes){
-  admin=!!codes;
-  $("pw").hidden=!admin;$("addBtn").hidden=!admin;
-  $("pw").innerHTML=admin?"Admin passwords:<br><b>"+codes[0]+"</b><br><b>"+codes[1]+"</b>":"";
+function updateTabs(){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.t===tab))}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;updateTabs();render()});
+async function setAdmin(p){
+  admin=!!p;tab="web";dkey=null;
+  if(p)dkey=await crypto.subtle.importKey("raw",b64(p.k),"AES-GCM",false,["encrypt","decrypt"]);
+  $("pw").hidden=!admin;$("addBtn").hidden=!admin;$("tabs").hidden=!admin;
+  $("pw").innerHTML=admin?"Admin passwords:<br><b>"+p.c[0]+"</b><br><b>"+p.c[1]+"</b>":"";
   $("authBtn").textContent=admin?"Sign out":"Sign in as admin";
-  render();
+  updateTabs();await decryptAdmin();
 }
 $("authBtn").onclick=()=>{if(admin)setAdmin(null);else{$("code").value="";$("loginErr").textContent="";$("loginModal").classList.add("open");$("code").focus()}};
 $("loginCancel").onclick=()=>$("loginModal").classList.remove("open");
@@ -121,32 +139,23 @@ async function login(){
 }
 $("loginGo").onclick=login;
 $("code").onkeydown=e=>{if(e.key==="Enter")login()};
-$("addBtn").onclick=()=>{["gTitle","gUrl","gIcon"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
+$("addBtn").onclick=()=>{["gTitle","gUrl"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
 $("addCancel").onclick=()=>$("addModal").classList.remove("open");
-function readIcon(file){
-  return new Promise(res=>{
-    if(!file)return res("");
-    const r=new FileReader();
-    r.onload=()=>{const im=new Image();im.onload=()=>{
-      const m=Math.min(1,400/im.width),cv=document.createElement("canvas");
-      cv.width=Math.round(im.width*m);cv.height=Math.round(im.height*m);
-      cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
-      res(cv.toDataURL("image/webp",0.8))};im.onerror=()=>res("");im.src=r.result};
-    r.onerror=()=>res("");r.readAsDataURL(file);
-  });
-}
 $("addGo").onclick=async()=>{
   const title=$("gTitle").value.trim();let url=$("gUrl").value.trim();
   if(!title||!url){$("addErr").textContent="Title and link are required.";return}
   if(!/^https?:\/\//i.test(url))url="https://"+url;
   try{new URL(url)}catch(e){$("addErr").textContent="That link does not look valid.";return}
-  const icon=await readIcon($("gIcon").files[0]);
-  if(icon.length>700000){$("addErr").textContent="Icon is too large.";return}
-  try{await addDoc(collection(db,"games"),{title,url,icon,createdAt:serverTimestamp()});$("addModal").classList.remove("open")}
+  const icon="";
+  try{
+    if(isAdminTab()){
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},dkey,new TextEncoder().encode(JSON.stringify({title,url,icon}))));
+      await addDoc(collection(db,"adminGames"),{d:toB64(ct),i:toB64(iv),createdAt:serverTimestamp()});
+    }else await addDoc(collection(db,"games"),{title,url,icon,createdAt:serverTimestamp()});$("addModal").classList.remove("open")}
   catch(e){console.error(e);$("addErr").textContent="Could not save. Check the Firestore rules."}
 };
 render();
 </script>
-
 </body>
 </html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>S-Hub</title>
+<link rel="icon" type="image/png" href="S-Hub_Icon">
+<style>
+:root{--bg:#f4f5f9;--card:#fff;--text:#14161f;--muted:#6b7080;--accent:#6c4cf5;--border:#dfe2ec;--ph:#e8e9f3;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1117;--card:#1a1d28;--text:#eceef6;--muted:#9096aa;--accent:#8b72ff;--border:#2a2e3d;--ph:#252938;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1117;--card:#1a1d28;--text:#eceef6;--muted:#9096aa;--accent:#8b72ff;--border:#2a2e3d;--ph:#252938;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:12px;padding:16px 20px}
+h1{margin:0;font-size:2rem;letter-spacing:.5px;text-align:center}
+h1 span{color:var(--accent)}
+.left{justify-self:start;font-size:.8rem;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 12px;line-height:1.5}
+.left b{color:var(--accent)}
+.right{justify-self:end;display:flex;gap:8px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);padding:8px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px;padding:12px 20px 40px;max-width:1200px;margin:0 auto}
+.card{position:relative}
+.card a{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;transition:transform .15s,border-color .15s}
+.card a:hover{transform:translateY(-3px);border-color:var(--accent)}
+.title{font-weight:600;margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{width:100%;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--ph);display:flex;align-items:center;justify-content:center;font-size:2.4rem;font-weight:700;color:var(--accent)}
+.icon img{width:100%;height:100%;object-fit:cover;display:block}
+.del{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;padding:0;line-height:1;background:#e5484d;color:#fff;border-color:#e5484d}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 0}
+.fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:2rem;padding:0;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.modal.open{display:flex}
+.box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px}
+.box h2{margin:0 0 4px;font-size:1.2rem}
+input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);width:100%}
+label{font-size:.8rem;color:var(--muted)}
+.err{color:#e5484d;font-size:.85rem;min-height:1em}
+.row{display:flex;gap:8px;justify-content:flex-end}
+@media(max-width:560px){header{grid-template-columns:1fr 1fr}h1{grid-column:1/-1;grid-row:1}.left{grid-row:2}.right{grid-row:2}}
+</style>
+</head>
+<body>
+<header>
+  <div class="left" id="pw" hidden></div>
+  <h1>S<span>-</span>Hub</h1>
+  <div class="right"><button id="authBtn">Sign in as admin</button></div>
+</header>
+<main class="grid" id="grid"></main>
+<button class="primary fab" id="addBtn" title="Add a game" hidden>+</button>
+
+<div class="modal" id="loginModal"><div class="box">
+  <h2>Admin sign in</h2>
+  <input id="code" type="password" placeholder="Admin code" autocomplete="off">
+  <div class="err" id="loginErr"></div>
+  <div class="row"><button id="loginCancel">Cancel</button><button class="primary" id="loginGo">Sign in</button></div>
+</div></div>
+
+<div class="modal" id="addModal"><div class="box">
+  <h2>Add a game</h2>
+  <div><label>Game title</label><input id="gTitle" placeholder="Game title"></div>
+  <div><label>Game link</label><input id="gUrl" placeholder="https://example.com/game"></div>
+  <div><label>Icon image</label><input id="gIcon" type="file" accept="image/*"></div>
+  <div class="err" id="addErr"></div>
+  <div class="row"><button id="addCancel">Cancel</button><button class="primary" id="addGo">Add</button></div>
+</div></div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
+const db=getFirestore(app);
+const VAULT=[{"s":"6GPedhH2Iua4c+gs/htPBw==","i":"YBpbZQ/ZzmFjflI4","d":"2imRSOwcq4dVDAtYtfIV4Z+ssM9Jx/dFZY31qDXnfZh2t4JNi2NNXxNQc+ap8yURErddK6JuOb16h22XHK9v1g=="},{"s":"Zk6E6lOPW0dyTyx1reQZ3g==","i":"3vMrWerwoQfWGQnq","d":"9oYUs9J3XOrb5v+6UvzZIyzmlxDc7gmGBu63JMUcjNHoql1r6ikCy5xbArVw/s5lvGitlaBAmagW4+qdKMeCDw=="}];
+const $=id=>document.getElementById(id);
+let admin=false,games=null,loadErr="";
+onSnapshot(query(collection(db,"games"),orderBy("createdAt")),snap=>{
+  games=snap.docs.map(d=>({id:d.id,...d.data()}));loadErr="";render();
+},err=>{console.error(err);loadErr="Could not load games. Check the Firestore rules.";render()});
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function tryCode(code){
+  const enc=new TextEncoder();
+  for(const v of VAULT){
+    try{
+      const km=await crypto.subtle.importKey("raw",enc.encode(code),"PBKDF2",false,["deriveKey"]);
+      const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(v.s),iterations:100000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
+      const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(v.i)},key,b64(v.d));
+      return JSON.parse(new TextDecoder().decode(pt));
+    }catch(e){}
+  }
+  return null;
+}
+function render(){
+  const g=$("grid");g.innerHTML="";
+  if(!games||!games.length){const d=document.createElement("div");d.className="empty";
+    d.textContent=loadErr||(games===null?"Loading...":(admin?"No games yet. Press + to add one.":"No games yet."));g.appendChild(d);return}
+  games.forEach(x=>{
+    const c=document.createElement("div");c.className="card";
+    const a=document.createElement("a");a.href=/^https?:\/\//i.test(x.url)?x.url:"#";a.target="_blank";a.rel="noopener noreferrer";
+    const t=document.createElement("p");t.className="title";t.textContent=x.title;
+    const ic=document.createElement("div");ic.className="icon";
+    if(x.icon&&x.icon.startsWith("data:image/")){const im=document.createElement("img");im.src=x.icon;im.alt="";ic.appendChild(im)}else ic.textContent=(x.title||"?").charAt(0).toUpperCase();
+    a.append(t,ic);c.appendChild(a);
+    if(admin){const d=document.createElement("button");d.className="del";d.textContent="\u00d7";d.title="Remove";d.onclick=async()=>{if(confirm("Remove "+x.title+"?")){try{await deleteDoc(doc(db,"games",x.id))}catch(e){alert("Could not remove.")}}};c.appendChild(d)}
+    g.appendChild(c);
+  });
+}
+function setAdmin(codes){
+  admin=!!codes;
+  $("pw").hidden=!admin;$("addBtn").hidden=!admin;
+  $("pw").innerHTML=admin?"Admin passwords:<br><b>"+codes[0]+"</b><br><b>"+codes[1]+"</b>":"";
+  $("authBtn").textContent=admin?"Sign out":"Sign in as admin";
+  render();
+}
+$("authBtn").onclick=()=>{if(admin)setAdmin(null);else{$("code").value="";$("loginErr").textContent="";$("loginModal").classList.add("open");$("code").focus()}};
+$("loginCancel").onclick=()=>$("loginModal").classList.remove("open");
+async function login(){
+  const codes=await tryCode($("code").value.trim());
+  if(codes){$("loginModal").classList.remove("open");setAdmin(codes)}else $("loginErr").textContent="Wrong code.";
+}
+$("loginGo").onclick=login;
+$("code").onkeydown=e=>{if(e.key==="Enter")login()};
+$("addBtn").onclick=()=>{["gTitle","gUrl","gIcon"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
+$("addCancel").onclick=()=>$("addModal").classList.remove("open");
+function readIcon(file){
+  return new Promise(res=>{
+    if(!file)return res("");
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();im.onload=()=>{
+      const m=Math.min(1,400/im.width),cv=document.createElement("canvas");
+      cv.width=Math.round(im.width*m);cv.height=Math.round(im.height*m);
+      cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+      res(cv.toDataURL("image/webp",0.8))};im.onerror=()=>res("");im.src=r.result};
+    r.onerror=()=>res("");r.readAsDataURL(file);
+  });
+}
+$("addGo").onclick=async()=>{
+  const title=$("gTitle").value.trim();let url=$("gUrl").value.trim();
+  if(!title||!url){$("addErr").textContent="Title and link are required.";return}
+  if(!/^https?:\/\//i.test(url))url="https://"+url;
+  try{new URL(url)}catch(e){$("addErr").textContent="That link does not look valid.";return}
+  const icon=await readIcon($("gIcon").files[0]);
+  if(icon.length>700000){$("addErr").textContent="Icon is too large.";return}
+  try{await addDoc(collection(db,"games"),{title,url,icon,createdAt:serverTimestamp()});$("addModal").classList.remove("open")}
+  catch(e){console.error(e);$("addErr").textContent="Could not save. Check the Firestore rules."}
+};
+render();
+</script>
+
+</body>
+</html>

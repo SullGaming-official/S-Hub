@@ -74,7 +74,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"i62zD4VBcbXU9dz1/d83tA==","i":"wRKZP1qzy7FkHAU4","d":"Bs9HQB8z3AUR+GIp57Zzqo9fy1GI7HOTaDW5fJMs8cK0HnsHQynjC/Pmp9HQD0vjBLQZO3cfSAOdSpFN03k+f/drUYesOBDUzp4d2Od3B721IFFSgXCJul0Ze0fvea9neQwC+dGSkan64Ejp/c8lHWsP0Xj/2chmBA=="},{"s":"d5RojG2W1NmlwwWUShmwEQ==","i":"AwjGdUX5co25iO3V","d":"FKR6kVUxjbhCxaDOqGZAdquY6XRelNGaQ1kkvGsSb9CbhsvVcn7PccSEbEvww1deDySdWWvkeH1bqCOuEP/FqaF7TH+jtPhroPRT+xPW32SxOaj2STHuIvCq8ZZZzcXtDucT58oyx58/3nSR+ANOfQHbGEFgHJ22IQ=="}];
+const VAULT=[{"s":"A4IGw3v266dSulXm96uRkw==","i":"tgcbUTskYJg5+ed6","d":"BwLC7gpdZAwx8AWOtqpPn2Q+Qroab7D68M4I2rDcKQoMVUkQycQZL0GPTeQyaW2NQGVh72NZlNfIe7qqgCH1jbP0hx2H+OXVkqcvaZuFALmbcPgvJusBLXjSxvz27aUEGJOMLHMs6WYZU3ELSzHbz99UUj7wmEci5A=="},{"s":"2tAmpwhXY99y5caLZOrfbQ==","i":"GNmxnCuwHAsP39P0","d":"3rR/Tz/X3TUpmCHABd7GE5+XvXxZlkgdKk+ORXWxABxmFk4pnX35fbVfxMkEZSgCaCpdJpOqdTnqOIhSGj4BybiIHeoIhBQBh0/v4jX2qJrUN47eCMFYxwOdJzFsue2HlQYXg5roSPnJx/+kWdEVx3B8RgDo9+NIDg=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";
@@ -102,26 +102,41 @@ async function tryCode(code){
   }
   return null;
 }
-const iconCache=new Map();
+const iconCache=new Map();let active=0;const waiting=[];
+function schedule(fn){return new Promise(res=>{
+  const run=async()=>{active++;try{res(await fn())}catch(e){res(null)}finally{active--;if(waiting.length)waiting.shift()()}};
+  active<3?run():waiting.push(run);
+})}
+function probe(src,rejectTiny){return new Promise(res=>{
+  const im=new Image();let done=false;
+  const end=ok=>{if(done)return;done=true;clearTimeout(t);im.onload=im.onerror=null;res(ok)};
+  const t=setTimeout(()=>end(false),4000);
+  im.onload=()=>end(!(rejectTiny&&im.naturalWidth<=16));
+  im.onerror=()=>end(false);
+  im.src=src;
+})}
+function findIcon(x){
+  if(!iconCache.has(x.url))iconCache.set(x.url,schedule(async()=>{
+    let o="",h="";try{const u=new URL(x.url);o=u.origin;h=u.hostname}catch(e){return null}
+    const list=[
+      [o+"/favicon.ico",false],
+      ["https://icons.duckduckgo.com/ip3/"+h+".ico",false],
+      ["https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url="+encodeURIComponent(o),true],
+      ["https://api.faviconkit.com/"+h+"/128",true]
+    ];
+    for(const [src,tiny] of list){if(await probe(src,tiny))return src}
+    return null;
+  }));
+  return iconCache.get(x.url);
+}
 function loadIcon(x,ic){
-  const letter=(x.title||"?").charAt(0).toUpperCase();
-  const c=iconCache.get(x.url);
-  if(c==="letter"){ic.textContent=letter;return}
-  const im=document.createElement("img");im.alt="";ic.appendChild(im);
-  let o="",h="";try{const u=new URL(x.url);o=u.origin;h=u.hostname}catch(e){}
-  const srcs=c?[c]:[
-    o+"/favicon.ico",
-    "https://icons.duckduckgo.com/ip3/"+h+".ico",
-    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url="+encodeURIComponent(o),
-    "https://api.faviconkit.com/"+h+"/128"
-  ];
-  let n=0,timer;
-  const fail=()=>{clearTimeout(timer);iconCache.set(x.url,"letter");im.remove();ic.textContent=letter};
-  const tryNext=()=>{clearTimeout(timer);n++;if(n<srcs.length)go();else fail()};
-  const go=()=>{const my=n;timer=setTimeout(()=>{if(my===n)tryNext()},4000);im.src=srcs[n]};
-  im.onload=()=>{if(im.naturalWidth<=16&&/gstatic|faviconkit/.test(im.src)){tryNext();return}clearTimeout(timer);iconCache.set(x.url,im.src)};
-  im.onerror=tryNext;
-  go();
+  ic.textContent=(x.title||"?").charAt(0).toUpperCase();
+  findIcon(x).then(src=>{
+    if(!src||!ic.isConnected)return;
+    const im=new Image();im.alt="";
+    im.onload=()=>{ic.textContent="";ic.appendChild(im)};
+    im.src=src;
+  });
 }
 function render(){
   const g=$("grid");g.innerHTML="";const list=isAdminTab()?adminGames:games;

@@ -28,8 +28,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .card a{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;transition:transform .15s,border-color .15s}
 .card a:hover{transform:translateY(-3px);border-color:var(--accent)}
 .title{font-weight:600;margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.icon{width:100%;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--ph);display:flex;align-items:center;justify-content:center;font-size:2.4rem;font-weight:700;color:var(--accent)}
-.icon img{width:100%;height:100%;object-fit:cover;display:block}
+.icon{width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--ph);display:flex;align-items:center;justify-content:center;font-size:2.4rem;font-weight:700;color:var(--accent)}
+.icon img{width:55%;height:55%;object-fit:contain;display:block}
 .del{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;padding:0;line-height:1;background:#e5484d;color:#fff;border-color:#e5484d}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 0}
 .fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:2rem;padding:0;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
@@ -74,7 +74,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"YA/uZXrpzwWxAbZPJICudQ==","i":"q71AiZIhbYQ7UAHt","d":"TQPgRu+0UO01phIASeOFjETWX3TK/jIVTqkloyzvgK4So9C4o8toPvzROVeaipJyjOMyUwujGG7wOEIgT0nScXqLVIJqF+XwVQdhx6kAa4DKRSw/iHwGkSm0UcYCQumf8UOYOiGRIzCGEXQqPmKoTdQZJfEnYEqRvQ=="},{"s":"vTJ0EBt1UmvPOd7Cj2inoQ==","i":"GTerfTgnwugYtk/K","d":"3r7ajXHuMxYMXt9uJUGSUipG7QNrHiisFugiGHevLuG2awLRKLHC7hbRW2O9WsVaQiKwHl9UpMqRdm7ci7gUkd8wg/U/xiq8iFwdPKikauWkEQ1QZEV1MVkf3ZpIE2kzlcN1ff2D0333zlvqMq+8yOVHlukokqdxGg=="}];
+const VAULT=[{"s":"N8v4LNIuUWN8P53VvLCRrA==","i":"XMdYh1n16j/mEJB/","d":"pKW+ItoLJna/+bZF+BW64wIabEOeiaUBz7/qpUsuv3ln2uNvp0YeePASxB7pRoeVQxnoGFtMxqI1l3nZRBNSke0LFnBK87bwCC6Fj857bOGAfz/Z6MYtiSwxYhHNYPjwdj/7qO/UlrUQPZeUulLqejkZLPWPzsWV3A=="},{"s":"ps8m8P+CzyF5NN/0PW8Gog==","i":"hjXiYSGABdM3piRE","d":"i6QCS7QVSLR8xihwCXmU40EfUQGm1p0lRz79iGnnvGiS4ZQSVlXVzz3Y/0VB+b+ltZ2kNC85OQQOHiTLOUMeWsS1XY3ZUcWifJ9TRteXO2XDml8FSNziwWPybl0zcGQp7a9e2FnWJ0QN0w5WGBh8ovXioVGwncRvmQ=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";

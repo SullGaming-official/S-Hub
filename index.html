@@ -65,7 +65,8 @@ label{font-size:.8rem;color:var(--muted)}
   <h2>Add a game</h2>
   <div><label>Game title</label><input id="gTitle" placeholder="Game title"></div>
   <div><label>Game link</label><input id="gUrl" placeholder="https://example.com/game"></div>
-    <div class="err" id="addErr"></div>
+    <div><label>Icon image (optional, otherwise the site favicon is used)</label><input id="gIcon" type="file" accept="image/*"></div>
+  <div class="err" id="addErr"></div>
   <div class="row"><button id="addCancel">Cancel</button><button class="primary" id="addGo">Add</button></div>
 </div></div>
 
@@ -74,7 +75,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"A4IGw3v266dSulXm96uRkw==","i":"tgcbUTskYJg5+ed6","d":"BwLC7gpdZAwx8AWOtqpPn2Q+Qroab7D68M4I2rDcKQoMVUkQycQZL0GPTeQyaW2NQGVh72NZlNfIe7qqgCH1jbP0hx2H+OXVkqcvaZuFALmbcPgvJusBLXjSxvz27aUEGJOMLHMs6WYZU3ELSzHbz99UUj7wmEci5A=="},{"s":"2tAmpwhXY99y5caLZOrfbQ==","i":"GNmxnCuwHAsP39P0","d":"3rR/Tz/X3TUpmCHABd7GE5+XvXxZlkgdKk+ORXWxABxmFk4pnX35fbVfxMkEZSgCaCpdJpOqdTnqOIhSGj4BybiIHeoIhBQBh0/v4jX2qJrUN47eCMFYxwOdJzFsue2HlQYXg5roSPnJx/+kWdEVx3B8RgDo9+NIDg=="}];
+const VAULT=[{"s":"CoK0/UraUxZrOC5gsOQUfg==","i":"kG4F5LzKVo+FxXKS","d":"U791wYY/hJHlCFTwaXKwE0s8b6M55PgIZX1oV8j9YvEDs18Kqs9qpduWmNelO/YI27HR3LcAjZYpPbiVDqYUeYjCvDACExy4bhaIAUWqLL71qr4k4ZdHX6z/9iD2jRkCxj7hqJ2zQ9Zz3/WTZyl5qM+66dZDcuc5CA=="},{"s":"jwCOzBq0867euO9VTBVQ1Q==","i":"yxI+PxeFQIVLfEe4","d":"alPuIPuqgEAnzhKTU9aLfv+1UZEHUXGXtH4QuzIktPiF0BitlIXSEzkcf22gJShq4QXhONQKyyxEy+6AsWW8NmCT+7SjMYvq4ng+QjQx14vPe5F7JFiHLw2eBROl7HJ08W8JYSjIax4L9lwjUqmTtQtqdeBm27QP4Q=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";
@@ -131,6 +132,7 @@ function findIcon(x){
 }
 function loadIcon(x,ic){
   ic.textContent=(x.title||"?").charAt(0).toUpperCase();
+  if(x.icon&&x.icon.startsWith("data:image/")){const u=new Image();u.alt="";u.src=x.icon;ic.textContent="";ic.appendChild(u);return}
   findIcon(x).then(src=>{
     if(!src||!ic.isConnected)return;
     const im=new Image();im.alt="";
@@ -171,14 +173,27 @@ async function login(){
 }
 $("loginGo").onclick=login;
 $("code").onkeydown=e=>{if(e.key==="Enter")login()};
-$("addBtn").onclick=()=>{["gTitle","gUrl"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
+$("addBtn").onclick=()=>{["gTitle","gUrl","gIcon"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
 $("addCancel").onclick=()=>$("addModal").classList.remove("open");
+function readIcon(file){
+  return new Promise(res=>{
+    if(!file)return res("");
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();im.onload=()=>{
+      const m=Math.min(1,400/im.width),cv=document.createElement("canvas");
+      cv.width=Math.round(im.width*m);cv.height=Math.round(im.height*m);
+      cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+      res(cv.toDataURL("image/webp",0.8))};im.onerror=()=>res("");im.src=r.result};
+    r.onerror=()=>res("");r.readAsDataURL(file);
+  });
+}
 $("addGo").onclick=async()=>{
   const title=$("gTitle").value.trim();let url=$("gUrl").value.trim();
   if(!title||!url){$("addErr").textContent="Title and link are required.";return}
   if(!/^https?:\/\//i.test(url))url="https://"+url;
   try{new URL(url)}catch(e){$("addErr").textContent="That link does not look valid.";return}
-  const icon="";
+  const icon=await readIcon($("gIcon").files[0]);
+  if(icon.length>500000){$("addErr").textContent="Icon is too large.";return}
   try{
     if(isAdminTab()){
       const iv=crypto.getRandomValues(new Uint8Array(12));

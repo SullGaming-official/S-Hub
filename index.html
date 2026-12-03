@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S-Hub</title>
-<link rel="icon" type="image/png" href="S-Hub_Icon">
+<link rel="icon" type="image/png" href="S-Hub_Icon.png">
 <style>
 :root{--bg:#f4f5f9;--card:#fff;--text:#14161f;--muted:#6b7080;--accent:#6c4cf5;--border:#dfe2ec;--ph:#e8e9f3;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -74,7 +74,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"lw1wO0MfAlaFFoGJwHZ82w==","i":"V/Bwb/ufv8nOIBvg","d":"PirVJjz7zPOosryumc8P2lyVKd9h7uDwCggKIyvODlGHQYqXS0w7ACRAKjA8DPe9wcrcxtAlVOAKC2pWwcMSZQ/1d706VvlbdJIA9mY1Fae9IsAWW/LFbA/BW+dvjXohNMPA4//eSglaoFv8TSJUO1ImN/WtGxGEOA=="},{"s":"ptzF0cWYo+hkZhbEVp939g==","i":"j8ptsiHCWmK3Arfp","d":"gOpijXqoUkDZftjsr+7s9CzzJopJ1veheCkkDKQ0JFa7gif9KMbtJNv71QvAhT1w+BUc4finJNNnNeRfEWa6cx+SALf2UOM8VjR3wKG7ITbUCaqBSepYdnMG+ESS3iNgBzoVPHuP6kMMA5Mxd/Q4mdlKUz3jAyuFYw=="}];
+const VAULT=[{"s":"SQtZnmhsmBtnprsIzm3WYQ==","i":"2KzrK8vPQlelRjWw","d":"dTf4xkETk5wzzTDsMRM7mE2oExhHbrC8hJcbRRGtZRIZPHAEq9UyH/y+ClVlk2BGmcPANbiwbnlWYBGjOaX0q31hYgQYr4vmJqowGFt348hBoWDPkyrzYcPp6iC+n/hHbdA3F6ickvrKlLnvvZlpywWs5LaZimiqxA=="},{"s":"QiB/iwErqQNS2McULPTLHQ==","i":"QIKh3kbBVyBu5PL6","d":"CKZEkQF7rRTq4KFKAZTvTHRAoCFhPzNcxohjtoBc5cuCGsNlB41zugvnpoe1SJWClcSisQbRQUBfMfn1U+B8H7rG9vb6V2KMkgBbsym/oIsUQHGdU6wHXzb1P2r+CBCTOjE1O28CTkkvIfulgutZNV+ofn2ZuRjMnQ=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";
@@ -115,13 +115,14 @@ function render(){
     const im=document.createElement("img");im.alt="";
     let o="",h="";try{const u=new URL(x.url);o=u.origin;h=u.hostname}catch(e){}
     const srcs=[
-      "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url="+encodeURIComponent(o),
       o+"/favicon.ico",
       "https://icons.duckduckgo.com/ip3/"+h+".ico",
+      "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url="+encodeURIComponent(o),
       "https://api.faviconkit.com/"+h+"/128"
     ];
-    let n=0;im.src=srcs[0];
-    im.onerror=()=>{n++;if(n<srcs.length)im.src=srcs[n];else{im.remove();ic.textContent=letter}};
+    let n=0;const next=()=>{n++;if(n<srcs.length)im.src=srcs[n];else{im.remove();ic.textContent=letter}};
+    im.onload=()=>{if(im.naturalWidth<=16&&/gstatic|faviconkit/.test(im.src))next()};
+    im.onerror=next;im.src=srcs[0];
     ic.appendChild(im);
     a.append(t,ic);c.appendChild(a);
     if(admin){const d=document.createElement("button");d.className="del";d.textContent="\u00d7";d.title="Remove";d.onclick=async()=>{if(confirm("Remove "+x.title+"?")){try{await deleteDoc(doc(db,isAdminTab()?"adminGames":"games",x.id))}catch(e){alert("Could not remove.")}}};c.appendChild(d)}

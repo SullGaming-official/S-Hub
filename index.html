@@ -74,7 +74,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"DlSKY6s+zL+fWGHUrsix1w==","i":"VAMxUrtSrHpEuuBT","d":"1qO1RJXQN6S6Fo++fIAl13fyVckp9GKTHSgx2Sjj9DKyOtngZHCYmKfPuCA+ESYAL0okRABngKdVULdRELqIpeC503vlImHyrgh3poN3CC1OAv10VflLQplsllwBdMrfXcgW9/6UdaYtPqzwqLqdaxIh7zO4Sqs4OA=="},{"s":"Zom5g+ENXXS3XyfpqCgfTg==","i":"i8LdnyX1fyv3WPA/","d":"gWt/Lr2oxPDqTJafRij8aYMdlMz/AxSyhbYQX7S8JOI929nUu3QQ2GKW+sc8za1gIy5XxkWe6ODwzzOohctc95YsT5g7Nx9iaFeVAgifFEpKl2x11Wiww7jgBaO+snaCwLpl6V4iJ79lWLag5rdxD6ENCFyZjQo0kA=="}];
+const VAULT=[{"s":"i62zD4VBcbXU9dz1/d83tA==","i":"wRKZP1qzy7FkHAU4","d":"Bs9HQB8z3AUR+GIp57Zzqo9fy1GI7HOTaDW5fJMs8cK0HnsHQynjC/Pmp9HQD0vjBLQZO3cfSAOdSpFN03k+f/drUYesOBDUzp4d2Od3B721IFFSgXCJul0Ze0fvea9neQwC+dGSkan64Ejp/c8lHWsP0Xj/2chmBA=="},{"s":"d5RojG2W1NmlwwWUShmwEQ==","i":"AwjGdUX5co25iO3V","d":"FKR6kVUxjbhCxaDOqGZAdquY6XRelNGaQ1kkvGsSb9CbhsvVcn7PccSEbEvww1deDySdWWvkeH1bqCOuEP/FqaF7TH+jtPhroPRT+xPW32SxOaj2STHuIvCq8ZZZzcXtDucT58oyx58/3nSR+ANOfQHbGEFgHJ22IQ=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";
@@ -102,6 +102,27 @@ async function tryCode(code){
   }
   return null;
 }
+const iconCache=new Map();
+function loadIcon(x,ic){
+  const letter=(x.title||"?").charAt(0).toUpperCase();
+  const c=iconCache.get(x.url);
+  if(c==="letter"){ic.textContent=letter;return}
+  const im=document.createElement("img");im.alt="";ic.appendChild(im);
+  let o="",h="";try{const u=new URL(x.url);o=u.origin;h=u.hostname}catch(e){}
+  const srcs=c?[c]:[
+    o+"/favicon.ico",
+    "https://icons.duckduckgo.com/ip3/"+h+".ico",
+    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url="+encodeURIComponent(o),
+    "https://api.faviconkit.com/"+h+"/128"
+  ];
+  let n=0,timer;
+  const fail=()=>{clearTimeout(timer);iconCache.set(x.url,"letter");im.remove();ic.textContent=letter};
+  const tryNext=()=>{clearTimeout(timer);n++;if(n<srcs.length)go();else fail()};
+  const go=()=>{const my=n;timer=setTimeout(()=>{if(my===n)tryNext()},4000);im.src=srcs[n]};
+  im.onload=()=>{if(im.naturalWidth<=16&&/gstatic|faviconkit/.test(im.src)){tryNext();return}clearTimeout(timer);iconCache.set(x.url,im.src)};
+  im.onerror=tryNext;
+  go();
+}
 function render(){
   const g=$("grid");g.innerHTML="";const list=isAdminTab()?adminGames:games;
   if(!list||!list.length){const d=document.createElement("div");d.className="empty";
@@ -111,19 +132,7 @@ function render(){
     const a=document.createElement("a");a.href=/^https?:\/\//i.test(x.url)?x.url:"#";a.target="_blank";a.rel="noopener noreferrer";
     const t=document.createElement("p");t.className="title";t.textContent=x.title;
     const ic=document.createElement("div");ic.className="icon";
-    const letter=(x.title||"?").charAt(0).toUpperCase();
-    const im=document.createElement("img");im.alt="";
-    let o="",h="";try{const u=new URL(x.url);o=u.origin;h=u.hostname}catch(e){}
-    const srcs=[
-      o+"/favicon.ico",
-      "https://icons.duckduckgo.com/ip3/"+h+".ico",
-      "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&size=128&url="+encodeURIComponent(o),
-      "https://api.faviconkit.com/"+h+"/128"
-    ];
-    let n=0;const next=()=>{n++;if(n<srcs.length)im.src=srcs[n];else{im.remove();ic.textContent=letter}};
-    im.onload=()=>{if(im.naturalWidth<=16&&/gstatic|faviconkit/.test(im.src))next()};
-    im.onerror=next;im.src=srcs[0];
-    ic.appendChild(im);
+    loadIcon(x,ic);
     a.append(t,ic);c.appendChild(a);
     if(admin){const d=document.createElement("button");d.className="del";d.textContent="\u00d7";d.title="Remove";d.onclick=async()=>{if(confirm("Remove "+x.title+"?")){try{await deleteDoc(doc(db,isAdminTab()?"adminGames":"games",x.id))}catch(e){alert("Could not remove.")}}};c.appendChild(d)}
     g.appendChild(c);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S-Hub</title>
-<link rel="icon" type="image/png" href="S-Hub_Icon.png">
+<link rel="icon" type="image/png" href="S-Hub_Icon">
 <style>
 :root{--bg:#f4f5f9;--card:#fff;--text:#14161f;--muted:#6b7080;--accent:#6c4cf5;--border:#dfe2ec;--ph:#e8e9f3;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -29,7 +29,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .card a:hover{transform:translateY(-3px);border-color:var(--accent)}
 .title{font-weight:600;margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icon{width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--ph);display:flex;align-items:center;justify-content:center;font-size:2.4rem;font-weight:700;color:var(--accent)}
-.icon img{width:55%;height:55%;object-fit:contain;display:block}
+.icon img{width:100%;height:100%;object-fit:cover;display:block}
 .del{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;padding:0;line-height:1;background:#e5484d;color:#fff;border-color:#e5484d}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 0}
 .fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:2rem;padding:0;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
@@ -74,7 +74,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const VAULT=[{"s":"SQtZnmhsmBtnprsIzm3WYQ==","i":"2KzrK8vPQlelRjWw","d":"dTf4xkETk5wzzTDsMRM7mE2oExhHbrC8hJcbRRGtZRIZPHAEq9UyH/y+ClVlk2BGmcPANbiwbnlWYBGjOaX0q31hYgQYr4vmJqowGFt348hBoWDPkyrzYcPp6iC+n/hHbdA3F6ickvrKlLnvvZlpywWs5LaZimiqxA=="},{"s":"QiB/iwErqQNS2McULPTLHQ==","i":"QIKh3kbBVyBu5PL6","d":"CKZEkQF7rRTq4KFKAZTvTHRAoCFhPzNcxohjtoBc5cuCGsNlB41zugvnpoe1SJWClcSisQbRQUBfMfn1U+B8H7rG9vb6V2KMkgBbsym/oIsUQHGdU6wHXzb1P2r+CBCTOjE1O28CTkkvIfulgutZNV+ofn2ZuRjMnQ=="}];
+const VAULT=[{"s":"DlSKY6s+zL+fWGHUrsix1w==","i":"VAMxUrtSrHpEuuBT","d":"1qO1RJXQN6S6Fo++fIAl13fyVckp9GKTHSgx2Sjj9DKyOtngZHCYmKfPuCA+ESYAL0okRABngKdVULdRELqIpeC503vlImHyrgh3poN3CC1OAv10VflLQplsllwBdMrfXcgW9/6UdaYtPqzwqLqdaxIh7zO4Sqs4OA=="},{"s":"Zom5g+ENXXS3XyfpqCgfTg==","i":"i8LdnyX1fyv3WPA/","d":"gWt/Lr2oxPDqTJafRij8aYMdlMz/AxSyhbYQX7S8JOI929nUu3QQ2GKW+sc8za1gIy5XxkWe6ODwzzOohctc95YsT5g7Nx9iaFeVAgifFEpKl2x11Wiww7jgBaO+snaCwLpl6V4iJ79lWLag5rdxD6ENCFyZjQo0kA=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";

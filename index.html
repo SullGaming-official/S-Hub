@@ -34,7 +34,6 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 0}
 .fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:2rem;padding:0;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .corner{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:10;box-shadow:0 6px 18px rgba(0,0,0,.3);border-radius:999px;padding:12px 18px;font-weight:600}
-.mt.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .hint{font-size:.85rem;color:var(--muted);margin:0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
 .modal.open{display:flex}
@@ -58,30 +57,10 @@ label{font-size:.8rem;color:var(--muted)}
 <button class="primary fab" id="addBtn" title="Add a game" hidden>+</button>
 <button class="primary corner" id="teenBtn">Teen/Adult Site</button>
 
-<div class="modal" id="phoneModal"><div class="box">
-  <h2>Verify to continue</h2>
-  <div class="row" id="methodRow" style="justify-content:center"><button class="mt active" id="mPhone">Phone</button><button class="mt" id="mEmail">Email</button></div>
-  <div id="phoneStep1" style="display:flex;flex-direction:column;gap:10px">
-    <p class="hint">Enter your phone number to access the Teen/Adult site. We will text you a 6-digit code.</p>
-    <input id="phoneNum" type="tel" placeholder="+1 555 123 4567" autocomplete="tel">
-    <div class="row"><button id="phoneCancel1">Cancel</button><button class="primary" id="phoneSend">Send code</button></div>
-  </div>
-  <div id="phoneStep2" style="display:none;flex-direction:column;gap:10px">
-    <p class="hint" id="phoneSentTo"></p>
-    <input id="phoneCode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">
-    <div class="row"><button id="phoneBack">Back</button><button class="primary" id="phoneVerify">Verify</button></div>
-  </div>
-  <div id="phoneStep3" style="display:none;flex-direction:column;gap:10px">
-    <p class="hint">Enter your email and we will send you a sign-in link.</p>
-    <input id="emailAddr" type="email" placeholder="you@example.com" autocomplete="email">
-    <div class="row"><button id="emailCancel">Cancel</button><button class="primary" id="emailSend">Send link</button></div>
-  </div>
-  <div id="phoneStep4" style="display:none;flex-direction:column;gap:10px">
-    <p class="hint" id="emailSentTo"></p>
-    <div class="row"><button id="emailBack">Back</button></div>
-  </div>
-  <div class="err" id="phoneErr"></div>
-  <div id="recaptcha"></div>
+<div class="modal" id="warnModal"><div class="box">
+  <h2>Content warning</h2>
+  <p class="hint" style="font-size:1rem;color:var(--text)">If you enter this page you are agreeing you are okay with seeing violence that may not be suitable for all ages. If you press Continue you automatically agree, if you would like to go back press Cancel.</p>
+  <div class="row"><button id="warnCancel">Cancel</button><button class="primary" id="warnGo">Continue</button></div>
 </div></div>
 
 <div class="modal" id="loginModal"><div class="box">
@@ -102,26 +81,17 @@ label{font-size:.8rem;color:var(--muted)}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,sendSignInLinkToEmail,isSignInWithEmailLink,signInWithEmailLink} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
-const auth=getAuth(app);auth.useDeviceLanguage();
 const VAULT=[{"s":"CoK0/UraUxZrOC5gsOQUfg==","i":"kG4F5LzKVo+FxXKS","d":"U791wYY/hJHlCFTwaXKwE0s8b6M55PgIZX1oV8j9YvEDs18Kqs9qpduWmNelO/YI27HR3LcAjZYpPbiVDqYUeYjCvDACExy4bhaIAUWqLL71qr4k4ZdHX6z/9iD2jRkCxj7hqJ2zQ9Zz3/WTZyl5qM+66dZDcuc5CA=="},{"s":"jwCOzBq0867euO9VTBVQ1Q==","i":"yxI+PxeFQIVLfEe4","d":"alPuIPuqgEAnzhKTU9aLfv+1UZEHUXGXtH4QuzIktPiF0BitlIXSEzkcf22gJShq4QXhONQKyyxEy+6AsWW8NmCT+7SjMYvq4ng+QjQx14vPe5F7JFiHLw2eBROl7HJ08W8JYSjIax4L9lwjUqmTtQtqdeBm27QP4Q=="}];
 const $=id=>document.getElementById(id);
-let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[],teenGames=null,phoneUser=null,verifier=null,confirmation=null;
+let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[],teenGames=null;
 const isAdminTab=()=>admin&&tab==="admin";
-const canTeen=()=>admin||!!phoneUser;
 const colName=()=>tab==="teen"?"teenGames":isAdminTab()?"adminGames":"games";
 onSnapshot(query(collection(db,"teenGames"),orderBy("createdAt")),snap=>{
   teenGames=snap.docs.map(d=>({id:d.id,...d.data()}));render();
 },err=>{console.error(err);teenGames=[];render()});
-onAuthStateChanged(auth,u=>{
-  phoneUser=u&&(u.phoneNumber||u.email)?u:null;
-  if(phoneUser&&$("phoneModal").classList.contains("open")){$("phoneModal").classList.remove("open");tab="teen";updateTabs();render()}
-  else if(tab==="teen"&&!canTeen()){tab="web";updateTabs();render()}
-  updateTeenBtn();
-});
 onSnapshot(query(collection(db,"games"),orderBy("createdAt")),snap=>{
   games=snap.docs.map(d=>({id:d.id,...d.data()}));loadErr="";render();
 },err=>{console.error(err);loadErr="Could not load games. Check the Firestore rules.";render()});
@@ -247,84 +217,12 @@ $("addGo").onclick=async()=>{
   catch(e){console.error(e);$("addErr").textContent="Could not save. Check the Firestore rules."}
 };
 
-function normPhone(v){
-  v=v.trim();const d=v.replace(/\D/g,"");
-  if(v.startsWith("+"))return d.length>=8?"+"+d:null;
-  if(d.length===10)return "+1"+d;
-  if(d.length===11&&d[0]==="1")return "+"+d;
-  return null;
-}
-function phoneStep(n){
-  for(let k=1;k<=4;k++)$("phoneStep"+k).style.display=k===n?"flex":"none";
-  $("methodRow").style.display=(n===1||n===3)?"flex":"none";
-  $("mPhone").classList.toggle("active",n!==3&&n!==4);$("mEmail").classList.toggle("active",n===3||n===4);
-  $("phoneErr").textContent="";
-}
-function resetVerifier(){try{verifier&&verifier.clear()}catch(e){}verifier=null;$("recaptcha").innerHTML=""}
 $("teenBtn").onclick=()=>{
   if(tab==="teen"){tab="web";updateTabs();render();return}
-  if(canTeen()){tab="teen";updateTabs();render();return}
-  $("phoneNum").value="";$("phoneCode").value="";phoneStep(1);$("phoneModal").classList.add("open");$("phoneNum").focus();
+  $("warnModal").classList.add("open");
 };
-const closeVerify=()=>{$("phoneModal").classList.remove("open");resetVerifier()};
-$("phoneCancel1").onclick=closeVerify;$("emailCancel").onclick=closeVerify;
-$("mPhone").onclick=()=>phoneStep(1);
-$("mEmail").onclick=()=>{phoneStep(3);$("emailAddr").focus()};
-$("emailBack").onclick=()=>phoneStep(3);
-$("phoneBack").onclick=()=>{phoneStep(1);resetVerifier()};
-$("phoneSend").onclick=async()=>{
-  const num=normPhone($("phoneNum").value);
-  if(!num){$("phoneErr").textContent="Enter a valid phone number (include country code if outside the US).";return}
-  $("phoneSend").disabled=true;$("phoneErr").textContent="";
-  try{
-    if(!verifier)verifier=new RecaptchaVerifier(auth,"recaptcha",{size:"invisible"});
-    confirmation=await signInWithPhoneNumber(auth,num,verifier);
-    $("phoneSentTo").textContent="Code sent to "+num+".";phoneStep(2);$("phoneCode").value="";$("phoneCode").focus();
-  }catch(e){
-    console.error(e);resetVerifier();
-    $("phoneErr").textContent=e.code==="auth/quota-exceeded"?"Error phone number limit for today is used try again tomorrow.":e.code==="auth/too-many-requests"?"Too many attempts. Try again later.":e.code==="auth/invalid-phone-number"?"That phone number is not valid.":"Could not send the code. Check that Phone sign-in is enabled in Firebase.";
-  }finally{$("phoneSend").disabled=false}
-};
-$("phoneVerify").onclick=async()=>{
-  const c=$("phoneCode").value.trim();
-  if(c.length!==6){$("phoneErr").textContent="Enter the 6-digit code.";return}
-  $("phoneVerify").disabled=true;
-  try{
-    await confirmation.confirm(c);
-    $("phoneModal").classList.remove("open");resetVerifier();
-    tab="teen";updateTabs();render();
-  }catch(e){console.error(e);$("phoneErr").textContent=e.code==="auth/code-expired"?"Code expired. Go back and request a new one.":"Wrong code."}
-  finally{$("phoneVerify").disabled=false}
-};
-const mailSettings=()=>({url:location.origin+location.pathname,handleCodeInApp:true});
-$("emailSend").onclick=async()=>{
-  const em=$("emailAddr").value.trim();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$("phoneErr").textContent="Enter a valid email address.";return}
-  $("emailSend").disabled=true;$("phoneErr").textContent="";
-  try{
-    await sendSignInLinkToEmail(auth,em,mailSettings());
-    try{localStorage.setItem("shubEmail",em)}catch(e){}
-    $("emailSentTo").textContent="Link sent to "+em+". Open it from your inbox (check spam too) to finish signing in.";phoneStep(4);
-  }catch(e){
-    console.error(e);
-    $("phoneErr").textContent=e.code==="auth/quota-exceeded"?"Email limit reached. Try again later.":e.code==="auth/invalid-email"?"That email is not valid.":"Could not send the link. Check that Email link sign-in is enabled in Firebase.";
-  }finally{$("emailSend").disabled=false}
-};
-$("emailAddr").onkeydown=e=>{if(e.key==="Enter")$("emailSend").click()};
-(async()=>{
-  if(!isSignInWithEmailLink(auth,location.href))return;
-  let em="";try{em=localStorage.getItem("shubEmail")||""}catch(e){}
-  if(!em)em=(prompt("Confirm your email to finish signing in")||"").trim();
-  if(!em)return;
-  try{
-    await signInWithEmailLink(auth,em,location.href);
-    try{localStorage.removeItem("shubEmail")}catch(e){}
-    history.replaceState(null,"",location.pathname);
-    tab="teen";updateTabs();render();
-  }catch(e){console.error(e);alert("That sign-in link is invalid or expired. Request a new one.")}
-})();
-$("phoneCode").onkeydown=e=>{if(e.key==="Enter")$("phoneVerify").click()};
-$("phoneNum").onkeydown=e=>{if(e.key==="Enter")$("phoneSend").click()};
+$("warnCancel").onclick=()=>$("warnModal").classList.remove("open");
+$("warnGo").onclick=()=>{$("warnModal").classList.remove("open");tab="teen";updateTabs();render()};
 render();
 </script>
 </body>

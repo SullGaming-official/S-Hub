@@ -22,7 +22,7 @@ h1 span{color:var(--accent)}
 button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);padding:8px 14px}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .tabs[hidden]{display:none}
-.tabs{display:flex;justify-content:center;gap:8px;padding:0 20px 8px}.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 20px 8px}.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px;padding:12px 20px 40px;max-width:1200px;margin:0 auto}
 .card{position:relative}
 .card a{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;transition:transform .15s,border-color .15s}
@@ -41,6 +41,16 @@ input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--border)
 label{font-size:.8rem;color:var(--muted)}
 .err{color:#e5484d;font-size:.85rem;min-height:1em}
 .row{display:flex;gap:8px;justify-content:flex-end}
+.stats{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 16px;min-width:160px}
+.stat b{display:block;font-size:1.7rem;color:var(--accent)}
+.stat span{font-size:.8rem;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa0b4;margin-right:8px}
+.dot.on{background:#30a46c;box-shadow:0 0 6px #30a46c}
+.vtable{grid-column:1/-1;overflow-x:auto}
+.vtable table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);font-size:.9rem}
+.vtable th,.vtable td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+.vtable th{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
 @media(max-width:560px){header{grid-template-columns:1fr 1fr}h1{grid-column:1/-1;grid-row:1}.left{grid-row:2}.right{grid-row:2}}
 </style>
 </head>
@@ -50,7 +60,7 @@ label{font-size:.8rem;color:var(--muted)}
   <h1>S<span>-</span>Hub</h1>
   <div class="right"><button id="authBtn">Sign in as admin</button></div>
 </header>
-<nav class="tabs" id="tabs" hidden><button class="tab active" data-t="web">Websites</button><button class="tab" data-t="admin">Admin Websites</button></nav>
+<nav class="tabs" id="tabs" hidden><button class="tab active" data-t="web">Websites</button><button class="tab" data-t="admin">Admin Websites</button><button class="tab" data-t="visitors" id="visTab">Visitors</button></nav>
 <main class="grid" id="grid"></main>
 <button class="primary fab" id="addBtn" title="Add a game" hidden>+</button>
 
@@ -72,13 +82,78 @@ label{font-size:.8rem;color:var(--muted)}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,deleteDoc,doc,setDoc,updateDoc,onSnapshot,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDomain:"shub-sg.firebaseapp.com",projectId:"shub-sg",storageBucket:"shub-sg.firebasestorage.app",messagingSenderId:"443721638265",appId:"1:443721638265:web:28c110d76b588a58370fa8"});
 const db=getFirestore(app);
 const VAULT=[{"s":"CoK0/UraUxZrOC5gsOQUfg==","i":"kG4F5LzKVo+FxXKS","d":"U791wYY/hJHlCFTwaXKwE0s8b6M55PgIZX1oV8j9YvEDs18Kqs9qpduWmNelO/YI27HR3LcAjZYpPbiVDqYUeYjCvDACExy4bhaIAUWqLL71qr4k4ZdHX6z/9iD2jRkCxj7hqJ2zQ9Zz3/WTZyl5qM+66dZDcuc5CA=="},{"s":"jwCOzBq0867euO9VTBVQ1Q==","i":"yxI+PxeFQIVLfEe4","d":"alPuIPuqgEAnzhKTU9aLfv+1UZEHUXGXtH4QuzIktPiF0BitlIXSEzkcf22gJShq4QXhONQKyyxEy+6AsWW8NmCT+7SjMYvq4ng+QjQx14vPe5F7JFiHLw2eBROl7HJ08W8JYSjIax4L9lwjUqmTtQtqdeBm27QP4Q=="}];
 const $=id=>document.getElementById(id);
 let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[];
 const isAdminTab=()=>admin&&tab==="admin";
+
+/* ---------- Visitor tracking (one record per IP, shared by all tabs) ---------- */
+const ONLINE_MS=90000,BEAT_MS=20000;
+let visitors=[],visUnsub=null;
+async function getIP(){
+  for(const u of ["https://api.ipify.org?format=json","https://api64.ipify.org?format=json"]){
+    try{const j=await (await fetch(u)).json();if(j.ip)return j.ip}catch(e){}
+  }
+  try{const t=await (await fetch("https://www.cloudflare.com/cdn-cgi/trace")).text();const m=t.match(/^ip=(.+)$/m);if(m)return m[1].trim()}catch(e){}
+  return null;
+}
+async function trackVisit(){
+  const ip=await getIP();if(!ip)return;
+  const ref=doc(db,"visitors",ip.replace(/[^a-zA-Z0-9]/g,"_")); // same IP = same document = counted once
+  const beat=()=>updateDoc(ref,{lastSeen:serverTimestamp()}).catch(()=>{});
+  try{await updateDoc(ref,{lastSeen:serverTimestamp()})}
+  catch(e){
+    try{await setDoc(ref,{ip,firstSeen:serverTimestamp(),lastSeen:serverTimestamp()})}
+    catch(e2){console.error("Visitor tracking failed",e2);return}
+  }
+  setInterval(beat,BEAT_MS);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)beat()});
+}
+trackVisit();
+
+const fmt=ms=>ms?new Date(ms).toLocaleString():"-";
+const isOnline=v=>Date.now()-v.last<ONLINE_MS;
+const onlineCount=()=>visitors.filter(isOnline).length;
+function startVisitors(){
+  if(visUnsub)return;
+  visUnsub=onSnapshot(collection(db,"visitors"),snap=>{
+    visitors=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});
+      return{ip:x.ip||d.id,first:x.firstSeen?.toMillis?.()||0,last:x.lastSeen?.toMillis?.()||0}});
+    refreshVisitors();
+  },err=>console.error("Could not read visitors",err));
+}
+function stopVisitors(){if(visUnsub){visUnsub();visUnsub=null}visitors=[]}
+function refreshVisitors(){
+  $("visTab").textContent=admin?"Visitors ("+onlineCount()+" online)":"Visitors";
+  if(admin&&tab==="visitors")render();
+}
+setInterval(()=>{if(admin)refreshVisitors()},5000); // re-check who is still online
+function renderVisitors(g){
+  const st=document.createElement("div");st.className="stats";
+  [["Online now",onlineCount()],["Total unique visitors",visitors.length]].forEach(([label,n])=>{
+    const s=document.createElement("div");s.className="stat";
+    const b=document.createElement("b");b.textContent=n;
+    const sp=document.createElement("span");sp.textContent=label;
+    s.append(b,sp);st.appendChild(s);
+  });
+  g.appendChild(st);
+  const w=document.createElement("div");w.className="vtable";
+  const t=document.createElement("table");
+  const hr=t.insertRow();
+  ["Status","IP address","First seen","Last seen"].forEach(h=>{const th=document.createElement("th");th.textContent=h;hr.appendChild(th)});
+  visitors.slice().sort((a,b)=>b.last-a.last).forEach(v=>{
+    const r=t.insertRow(),on=isOnline(v);
+    const c=r.insertCell(),dot=document.createElement("span");dot.className="dot"+(on?" on":"");
+    c.append(dot,on?"Online":"Offline");
+    r.insertCell().textContent=v.ip;
+    r.insertCell().textContent=fmt(v.first);
+    r.insertCell().textContent=fmt(v.last);
+  });
+  w.appendChild(t);g.appendChild(w);
+}
 onSnapshot(query(collection(db,"games"),orderBy("createdAt")),snap=>{
   games=snap.docs.map(d=>({id:d.id,...d.data()}));loadErr="";render();
 },err=>{console.error(err);loadErr="Could not load games. Check the Firestore rules.";render()});
@@ -141,7 +216,7 @@ function loadIcon(x,ic){
   });
 }
 function render(){
-  const g=$("grid");g.innerHTML="";const list=isAdminTab()?adminGames:games;
+  const g=$("grid");g.innerHTML="";if(admin&&tab==="visitors"){renderVisitors(g);return}const list=isAdminTab()?adminGames:games;
   if(!list||!list.length){const d=document.createElement("div");d.className="empty";
     d.textContent=loadErr||(list===null?"Loading...":(admin?"No games yet. Press + to add one.":"No games yet."));g.appendChild(d);return}
   list.forEach(x=>{
@@ -156,11 +231,11 @@ function render(){
   });
 }
 function updateTabs(){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.t===tab))}
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;updateTabs();render()});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;$("addBtn").hidden=!admin||tab==="visitors";updateTabs();render()});
 async function setAdmin(p){
   admin=!!p;tab="web";dkey=null;
   if(p)dkey=await crypto.subtle.importKey("raw",b64(p.k),"AES-GCM",false,["encrypt","decrypt"]);
-  $("pw").hidden=!admin;$("addBtn").hidden=!admin;$("tabs").hidden=!admin;
+  $("pw").hidden=!admin;$("addBtn").hidden=!admin;$("tabs").hidden=!admin;if(admin)startVisitors();else stopVisitors();refreshVisitors();
   $("pw").innerHTML=admin?"Admin passwords:<br><b>"+p.c[0]+"</b><br><b>"+p.c[1]+"</b>":"";
   $("authBtn").textContent=admin?"Sign out":"Sign in as admin";
   updateTabs();await decryptAdmin();

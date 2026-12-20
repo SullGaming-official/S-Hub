@@ -34,6 +34,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 0}
 .fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:2rem;padding:0;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .corner{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:10;box-shadow:0 6px 18px rgba(0,0,0,.3);border-radius:999px;padding:12px 18px;font-weight:600}
+.corner.corner2{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 .hint{font-size:.85rem;color:var(--muted);margin:0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
 .modal.open{display:flex}
@@ -52,15 +53,22 @@ label{font-size:.8rem;color:var(--muted)}
   <h1>S<span>-</span>Hub</h1>
   <div class="right"><button id="authBtn">Sign in as admin</button></div>
 </header>
-<nav class="tabs" id="tabs" hidden><button class="tab active" data-t="web">Websites</button><button class="tab" data-t="admin">Admin Websites</button><button class="tab" data-t="teen">Teen/Adult</button></nav>
+<nav class="tabs" id="tabs" hidden><button class="tab active" data-t="web">Websites</button><button class="tab" data-t="admin">Admin Websites</button><button class="tab" data-t="teen">Teen/Adult</button><button class="tab" data-t="public">Public</button></nav>
 <main class="grid" id="grid"></main>
 <button class="primary fab" id="addBtn" title="Add a game" hidden>+</button>
 <button class="primary corner" id="teenBtn">Teen/Adult Site</button>
+<button class="primary corner corner2" id="publicBtn">Public</button>
 
 <div class="modal" id="warnModal"><div class="box">
   <h2>Content warning</h2>
   <p class="hint" style="font-size:1rem;color:var(--text)">If you enter this page you are agreeing you are okay with seeing violence that may not be suitable for all ages. If you press Continue you automatically agree, if you would like to go back press Cancel.</p>
   <div class="row"><button id="warnCancel">Cancel</button><button class="primary" id="warnGo">Continue</button></div>
+</div></div>
+
+<div class="modal" id="pubModal"><div class="box">
+  <h2>Warning</h2>
+  <p class="hint" style="font-size:1rem;color:var(--text)">This page has sites from other people that are not from SullGamings company, and these sites are not verified by anybody from SullGaming. If you press Accept you will continue to the page. If you press Deny you will go back to where you were.</p>
+  <div class="row"><button id="pubDeny">Deny</button><button class="primary" id="pubAccept">Accept</button></div>
 </div></div>
 
 <div class="modal" id="loginModal"><div class="box">
@@ -71,8 +79,8 @@ label{font-size:.8rem;color:var(--muted)}
 </div></div>
 
 <div class="modal" id="addModal"><div class="box">
-  <h2>Add a game</h2>
-  <div><label>Game title</label><input id="gTitle" placeholder="Game title"></div>
+  <h2 id="addTitle">Add a game</h2>
+  <div><label>Game title</label><input id="gTitle" placeholder="Game title" maxlength="60"></div>
   <div><label>Game link</label><input id="gUrl" placeholder="https://example.com/game"></div>
     <div><label>Icon image (optional, otherwise the site favicon is used)</label><input id="gIcon" type="file" accept="image/*"></div>
   <div class="err" id="addErr"></div>
@@ -86,12 +94,15 @@ const app=initializeApp({apiKey:"AIzaSyDHTKxr02eLM71yJ_-BAS84BsFAiwhEVGA",authDo
 const db=getFirestore(app);
 const VAULT=[{"s":"CoK0/UraUxZrOC5gsOQUfg==","i":"kG4F5LzKVo+FxXKS","d":"U791wYY/hJHlCFTwaXKwE0s8b6M55PgIZX1oV8j9YvEDs18Kqs9qpduWmNelO/YI27HR3LcAjZYpPbiVDqYUeYjCvDACExy4bhaIAUWqLL71qr4k4ZdHX6z/9iD2jRkCxj7hqJ2zQ9Zz3/WTZyl5qM+66dZDcuc5CA=="},{"s":"jwCOzBq0867euO9VTBVQ1Q==","i":"yxI+PxeFQIVLfEe4","d":"alPuIPuqgEAnzhKTU9aLfv+1UZEHUXGXtH4QuzIktPiF0BitlIXSEzkcf22gJShq4QXhONQKyyxEy+6AsWW8NmCT+7SjMYvq4ng+QjQx14vPe5F7JFiHLw2eBROl7HJ08W8JYSjIax4L9lwjUqmTtQtqdeBm27QP4Q=="}];
 const $=id=>document.getElementById(id);
-let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[],teenGames=null;
+let admin=false,games=null,loadErr="",tab="web",dkey=null,adminGames=[],adminRaw=[],teenGames=null,publicGames=null;
 const isAdminTab=()=>admin&&tab==="admin";
-const colName=()=>tab==="teen"?"teenGames":isAdminTab()?"adminGames":"games";
+const colName=()=>tab==="teen"?"teenGames":tab==="public"?"publicGames":isAdminTab()?"adminGames":"games";
 onSnapshot(query(collection(db,"teenGames"),orderBy("createdAt")),snap=>{
   teenGames=snap.docs.map(d=>({id:d.id,...d.data()}));render();
 },err=>{console.error(err);teenGames=[];render()});
+onSnapshot(query(collection(db,"publicGames"),orderBy("createdAt")),snap=>{
+  publicGames=snap.docs.map(d=>({id:d.id,...d.data()}));render();
+},err=>{console.error(err);publicGames=[];render()});
 onSnapshot(query(collection(db,"games"),orderBy("createdAt")),snap=>{
   games=snap.docs.map(d=>({id:d.id,...d.data()}));loadErr="";render();
 },err=>{console.error(err);loadErr="Could not load games. Check the Firestore rules.";render()});
@@ -154,9 +165,9 @@ function loadIcon(x,ic){
   });
 }
 function render(){
-  const g=$("grid");g.innerHTML="";const list=tab==="teen"?teenGames:isAdminTab()?adminGames:games;
+  const g=$("grid");g.innerHTML="";const list=tab==="teen"?teenGames:tab==="public"?publicGames:isAdminTab()?adminGames:games;
   if(!list||!list.length){const d=document.createElement("div");d.className="empty";
-    d.textContent=loadErr||(list===null?"Loading...":(admin?"No games yet. Press + to add one.":"No games yet."));g.appendChild(d);return}
+    d.textContent=loadErr||(list===null?"Loading...":(tab==="public"?"No public sites yet. Press + to add one.":admin?"No games yet. Press + to add one.":"No games yet."));g.appendChild(d);return}
   list.forEach(x=>{
     const c=document.createElement("div");c.className="card";
     const a=document.createElement("a");a.href=/^https?:\/\//i.test(x.url)?x.url:"#";a.target="_blank";a.rel="noopener noreferrer";
@@ -168,9 +179,9 @@ function render(){
     g.appendChild(c);
   });
 }
-function updateTabs(){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.t===tab));updateTeenBtn()}
+function updateTabs(){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.t===tab));updateTeenBtn();$("publicBtn").textContent=tab==="public"?"\u2190 Back to Websites":"Public";$("addBtn").hidden=!(admin||tab==="public")}
 function updateTeenBtn(){$("teenBtn").textContent=tab==="teen"?"\u2190 Back to Websites":"Teen/Adult Site"}
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;updateTabs();render()});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{if(b.dataset.t==="public"&&tab!=="public"){$("pubModal").classList.add("open");return}tab=b.dataset.t;updateTabs();render()});
 async function setAdmin(p){
   admin=!!p;tab="web";dkey=null;
   if(p)dkey=await crypto.subtle.importKey("raw",b64(p.k),"AES-GCM",false,["encrypt","decrypt"]);
@@ -187,7 +198,7 @@ async function login(){
 }
 $("loginGo").onclick=login;
 $("code").onkeydown=e=>{if(e.key==="Enter")login()};
-$("addBtn").onclick=()=>{["gTitle","gUrl","gIcon"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
+$("addBtn").onclick=()=>{$("addTitle").textContent=tab==="public"?"Add a public site":"Add a game";["gTitle","gUrl","gIcon"].forEach(i=>$(i).value="");$("addErr").textContent="";$("addModal").classList.add("open")};
 $("addCancel").onclick=()=>$("addModal").classList.remove("open");
 function readIcon(file){
   return new Promise(res=>{
@@ -213,7 +224,7 @@ $("addGo").onclick=async()=>{
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},dkey,new TextEncoder().encode(JSON.stringify({title,url,icon}))));
       await addDoc(collection(db,"adminGames"),{d:toB64(ct),i:toB64(iv),createdAt:serverTimestamp()});
-    }else await addDoc(collection(db,tab==="teen"?"teenGames":"games"),{title,url,icon,createdAt:serverTimestamp()});$("addModal").classList.remove("open")}
+    }else await addDoc(collection(db,colName()),{title,url,icon,createdAt:serverTimestamp()});$("addModal").classList.remove("open")}
   catch(e){console.error(e);$("addErr").textContent="Could not save. Check the Firestore rules."}
 };
 
@@ -223,6 +234,13 @@ $("teenBtn").onclick=()=>{
 };
 $("warnCancel").onclick=()=>$("warnModal").classList.remove("open");
 $("warnGo").onclick=()=>{$("warnModal").classList.remove("open");tab="teen";updateTabs();render()};
+
+$("publicBtn").onclick=()=>{
+  if(tab==="public"){tab="web";updateTabs();render();return}
+  $("pubModal").classList.add("open");
+};
+$("pubDeny").onclick=()=>$("pubModal").classList.remove("open"); // stay where you were
+$("pubAccept").onclick=()=>{$("pubModal").classList.remove("open");tab="public";updateTabs();render()};
 render();
 </script>
 </body>
